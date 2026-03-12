@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    
+    <meta name="robots" content="index,follow" />
+    <meta name="description" content="Hasan Ali Yücel - Country Battle Game">
+    
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-EEV2V4Y461"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-EEV2V4Y461');
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Country Battle | Hasan Ali Yücel</title>
+    <link rel="icon" href="img/favicon.png" type="image/png">
+    
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        /* Panel ve Buton Tasarımları */
+        .game-panel {
+            background-color: #000000; padding: 15px 25px; border-radius: 10px; margin-bottom: 10px;
+            text-align: center; width: 100%; max-width: 700px; border: 3px solid #950101;
+            box-shadow: 0 0 20px rgba(149, 1, 1, 0.4); color: #ffffff;
+        }
+
+        #action-panel { border-color: #FF0000; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .game-btn {
+            background-color: #950101; color: white; border: 2px solid #FF0000; padding: 10px 25px; margin: 5px;
+            border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 1.1rem;
+            transition: all 0.3s ease; letter-spacing: 1px;
+        }
+        .game-btn:hover { background-color: #FF0000; transform: scale(1.05); box-shadow: 0 0 15px rgba(255, 0, 0, 0.6); color: white;}
+        .btn-cancel { background-color: #3D0000; border-color: #950101; }
+        .btn-cancel:hover { background-color: #950101; }
+        
+        .btn-fullscreen { background-color: #111; border-color: #555; font-size: 0.9rem; padding: 8px 15px; }
+        .btn-fullscreen:hover { background-color: #333; border-color: #fff; }
+
+        /* Oyun Alanı Çerçevesi */
+        #game-wrapper {
+            position: relative; display: inline-block; margin-top: 5px;
+            border-radius: 5px; max-width: 95vw; overflow: auto;
+            box-shadow: 0 0 30px rgba(149, 1, 1, 0.5); border: 4px solid #950101;
+            background-color: #111;
+        }
+
+        /* TAM EKRAN CSS */
+        #main-game-area:fullscreen {
+            background-color: #050000; max-width: 100%; height: 100vh;
+            padding: 30px 10px; overflow: auto; display: flex; flex-direction: column; align-items: center;
+        }
+
+        /* YENİ HARİTA BOYUTU: 100 SÜTUN X 48 SATIR */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(100, 12px);
+            grid-template-rows: repeat(48, 12px);
+            background-color: #000;
+        }
+
+        .cell {
+            width: 12px; height: 12px; background-color: transparent; cursor: pointer;
+            box-sizing: border-box; transition: background-color 0.4s ease, transform 0.4s ease, border-radius 0.4s ease, opacity 0.3s;
+        }
+        .cell:hover { opacity: 0.7; transform: scale(0.8); border-radius: 4px; }
+        .frontier { box-shadow: inset 0 0 0 1px rgba(0,0,0,0.6); }
+        .cell.selected {
+            box-shadow: inset 0 0 0 3px #fff, inset 0 0 15px #FF0000;
+            animation: pulse 0.8s infinite alternate; z-index: 5; border-radius: 50%;
+        }
+        .melting { transform: scale(0.3) rotate(45deg); border-radius: 50%; opacity: 0.5; }
+
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(0.7); } }
+
+        .country-label {
+            position: absolute; font-weight: 300; font-family: 'Segoe UI Light', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: rgba(0, 0, 0, 0.85); pointer-events: none; text-transform: uppercase;
+            transform: translate(-50%, -50%) rotate(-10deg); text-align: center;
+            word-wrap: break-word; white-space: pre-wrap; line-height: 1.1; z-index: 10; 
+            transition: all 0.8s cubic-bezier(0.25, 0.8, 0.25, 1); letter-spacing: 3px; 
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.7); 
+        }
+
+        /* Modallar */
+        .custom-modal-overlay {
+            display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(5px);
+            justify-content: center; align-items: center; z-index: 1050;
+        }
+        .custom-modal-content {
+            background-color: #000000; color: #ffffff; padding: 30px; border-radius: 10px;
+            text-align: center; max-width: 450px; width: 90%;
+            box-shadow: 0 0 25px rgba(255, 0, 0, 0.6); border: 2px solid #FF0000;
+        }
+        .custom-modal-content input, .custom-modal-content select {
+            width: 90%; padding: 10px; margin: 10px 0; border-radius: 5px;
+            border: 2px solid #950101; background: #ffffff; color: #000000; font-size: 1rem;
+        }
+        .custom-modal-content input[type="color"] { width: 60px; height: 45px; padding: 0; cursor: pointer; border: none;}
+        .player-setup { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+
+        /* --- EPİK YAZI TURA EFEKTLERİ --- */
+        .coin-container { perspective: 1200px; margin: 20px auto; width: 150px; height: 150px; }
+        .coin { 
+            width: 100%; height: 100%; position: relative; transform-style: preserve-3d; 
+            transition: transform 3.5s cubic-bezier(0.2, 1.2, 0.3, 1); 
+        }
+        .face { 
+            width: 100%; height: 100%; position: absolute; backface-visibility: hidden; border-radius: 50%; 
+            display: flex; justify-content: center; align-items: center; font-size: 28px; font-weight: 900; 
+            color: #fff; text-shadow: 3px 3px 6px #000; 
+        }
+        .back { 
+            background: radial-gradient(circle, #c0392b, #4a0000); 
+            border: 6px solid #e74c3c; 
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 0 40px rgba(231, 76, 60, 0.6); 
+            transform: rotateY(180deg); 
+        }
+        .front { 
+            background: radial-gradient(circle, #f1c40f, #7f6000); 
+            border: 6px solid #f39c12; 
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 0 40px rgba(241, 196, 15, 0.6); 
+        }
+
+        @keyframes shakeImpact {
+            0% { transform: translate(2px, 2px) rotate(0deg); }
+            10% { transform: translate(-2px, -4px) rotate(-1deg); }
+            20% { transform: translate(-5px, 0px) rotate(1deg); }
+            30% { transform: translate(5px, 4px) rotate(0deg); }
+            40% { transform: translate(2px, -2px) rotate(1deg); }
+            50% { transform: translate(-2px, 4px) rotate(-1deg); }
+            60% { transform: translate(-5px, 2px) rotate(0deg); }
+            70% { transform: translate(5px, 2px) rotate(-1deg); }
+            80% { transform: translate(-2px, -2px) rotate(1deg); }
+            90% { transform: translate(2px, 4px) rotate(0deg); }
+            100% { transform: translate(0px, 0px) rotate(0deg); }
+        }
+        .shake { animation: shakeImpact 0.6s cubic-bezier(.36,.07,.19,.97) both; }
+
+        .victory-glow { text-shadow: 0 0 20px #f1c40f, 0 0 40px #f1c40f !important; color: #fff !important; }
+        .defeat-glow { text-shadow: 0 0 20px #c0392b, 0 0 40px #c0392b !important; color: #ffcccc !important; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <nav class="navbar navbar-expand-lg navbar-arka-renk navbar-dark sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand active banneryazi" href="index.html">
+                <h1 class="display-6">Hasan Ali Yücel</h1>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarScroll" aria-controls="navbarScroll" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarScroll">
+                <ul class="navbar-nav me-auto my-2 my-lg-0 navbar-nav-scroll" style="--bs-scroll-height: 100px;">
+                    <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="projects.html">Projects</a></li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Classes</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="">Web Programming</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="">SEO</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="">Graphics and Animation</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="">Programming Fundamentals</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item"><a class="nav-link" href="links.html">links</a></li>
+                    <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
+                    <li class="nav-item"><a class="nav-link" href="contact.html">Contact</a></li> 
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle active" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Games</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="countrybattle.html">Country Battle</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <form class="d-flex" role="search">
+                    <input class="form-control me-2" type="search" placeholder="Search..." aria-label="Search"/>
+                    <button class="btn btn-outline-danger" type="submit">Search</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4 mb-5 d-flex flex-column align-items-center flex-grow-1" id="main-game-area">
+        
+        <div class="text-center mb-2">
+            <h2 class="display-5 fw-bold text-danger" style="font-family: 'Gothic', sans-serif;">COUNTRY BATTLE</h2>
+            <p class="text-muted mb-2">Massive Map Tactical Conquest</p>
+            <button id="btn-fullscreen" class="game-btn btn-fullscreen" onclick="toggleFullScreen()">
+                <i class="fa-solid fa-expand"></i> Fullscreen
+            </button>
+        </div>
+        
+        <div id="ui-container" style="min-height: 200px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;">
+            
+            <div id="info-panel" class="game-panel hidden">
+                <span style="font-size: 1.2rem; color: #ccc;">Current Commander: </span>
+                <span id="current-turn" style="font-size: 1.8rem; font-weight: 800; text-transform: uppercase;"></span><br>
+                <small style="color: #aaa;">Select adjacent enemy border cells in a straight line.</small>
+            </div>
+
+            <div id="action-panel" class="game-panel hidden">
+                <span id="selected-count" style="font-weight: bold; font-size: 1.5rem; color: #FF0000;">0</span><span style="font-size: 1.2rem;">/5 Cells Selected.</span><br>
+                <button id="btn-setup-attack" class="game-btn" onclick="openAttackConfig()">⚔️ Launch Attack</button>
+                <button id="btn-cancel" class="game-btn btn-cancel" onclick="cancelSelection()">✖ Cancel</button>
+            </div>
+
+        </div>
+        <div id="game-wrapper">
+            <div id="game-board"></div>
+        </div>
+
+        <div id="setup-modal" class="custom-modal-overlay">
+            <div class="custom-modal-content">
+                <h2 style="margin-top: 0; color: #FF0000; font-family: 'Gothic', sans-serif;">Map Setup</h2>
+                <label style="color: #ccc;">How many states will participate?</label>
+                <select id="player-count" onchange="generatePlayerInputs()">
+                    <option value="2" selected>2 States</option>
+                    <option value="3">3 States</option>
+                    <option value="4">4 States</option>
+                    <option value="5">5 States</option>
+                    <option value="6">6 States</option>
+                </select>
+                <div id="player-inputs"></div>
+                <button class="game-btn" onclick="startGame()" style="width: 100%; margin-top: 20px;">Generate Map</button>
+            </div>
+        </div>
+
+        <div id="attack-modal" class="custom-modal-overlay hidden">
+            <div class="custom-modal-content">
+                <h2 style="margin-top: 0; color: #FF0000; font-family: 'Gothic', sans-serif;">Attack Order</h2>
+                
+                <div id="direction-section">
+                    <p style="color: #ccc;">Army Advance Direction:</p>
+                    <select id="attack-direction"></select>
+                </div>
+                
+                <p style="color: #ccc; margin-top: 20px;">Fate of the Battle:</p>
+                <div style="display: flex; justify-content: center; gap: 15px;">
+                    <button class="game-btn" onclick="executeAttack('Heads')" style="width: 45%; background: linear-gradient(45deg, #f1c40f, #7f6000); border-color: #f1c40f;">HEADS</button>
+                    <button class="game-btn" onclick="executeAttack('Tails')" style="width: 45%; background: linear-gradient(45deg, #c0392b, #4a0000); border-color: #e74c3c;">TAILS</button>
+                </div>
+                <button class="game-btn btn-cancel" onclick="closeAttackConfig()" style="width: 100%; margin-top: 20px;">Retreat</button>
+            </div>
+        </div>
+
+        <div id="coin-modal" class="custom-modal-overlay hidden">
+            <div class="custom-modal-content" id="coin-modal-box" style="background: transparent; border: none; box-shadow: none;">
+                <div class="coin-container">
+                    <div class="coin" id="coin">
+                        <div class="face front">HEADS</div>
+                        <div class="face back">TAILS</div>
+                    </div>
+                </div>
+                <h2 id="anim-text" style="color: #fff; font-size: 2.2rem; text-shadow: 0 4px 10px #FF0000; font-family: 'Gothic', sans-serif;">Flipping...</h2>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="alert footer mt-4 mb-0" role="alert">
+        <div class="socialmedia">
+            <a href="https://www.linkedin.com/in/hasan-ali-y%C3%BCcel-a6053b267/" target="_blank" aria-label="LinkedIn"><i class="fa-brands fa-linkedin fa-2x"></i></a>
+            <a href="https://github.com/hasanaliyucel-06" target="_blank" aria-label="GitHub"><i class="fa-brands fa-github fa-2x"></i></a>
+            <a href="mailto:hasanaliyucel19@gmail.com" aria-label="Email"><i class="fa-solid fa-envelope fa-2x"></i></a>
+            <a href="https://www.instagram.com/hasanali.ycl06/?hl=tr" target="_blank" aria-label="Instagram"><i class="fa-brands fa-instagram fa-2x"></i></a>
+        </div>
+    </div> 
+
+    <script>
+        // HARİTA YENİDEN BOYUTLANDIRILDI (100 Sütun, 48 Satır)
+        const COLS = 100; 
+        const ROWS = 48;
+        const CELL_SIZE = 12; 
+        
+        let board = []; 
+        let currentPlayer = 1;
+        let numPlayers = 2;
+        let players = {};
+        let selectedCells = [];
+        let autoSelectedDirection = null; 
+
+        function toggleFullScreen() {
+            const gameArea = document.getElementById('main-game-area');
+            if (!document.fullscreenElement) {
+                gameArea.requestFullscreen().catch(err => console.error(err));
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const btn = document.getElementById('btn-fullscreen');
+            if (document.fullscreenElement) {
+                btn.innerHTML = '<i class="fa-solid fa-compress"></i> Exit Fullscreen';
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-expand"></i> Fullscreen';
+            }
+        });
+
+        window.onload = () => { generatePlayerInputs(); };
+
+        function generatePlayerInputs() {
+            numPlayers = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('player-inputs');
+            container.innerHTML = '';
+            
+            const defaultColors = ["#c0392b", "#2980b9", "#27ae60", "#f39c12", "#8e44ad", "#d35400"];
+            const defaultNames = ["Red Empire", "Blue Federation", "Green Alliance", "Golden Kingdom", "Purple Order", "Orange Republic"];
+
+            for (let i = 1; i <= numPlayers; i++) {
+                container.innerHTML += `
+                    <div class="player-setup">
+                        <input type="text" id="p${i}-name" value="${defaultNames[i-1]}" placeholder="State ${i} Name">
+                        <input type="color" id="p${i}-color" value="${defaultColors[i-1]}">
+                    </div>
+                `;
+            }
+        }
+
+        function startGame() {
+            document.getElementById('setup-modal').classList.add('hidden');
+            document.getElementById('info-panel').classList.remove('hidden');
+
+            const wrapper = document.getElementById('game-wrapper');
+            const boardDiv = document.getElementById('game-board');
+            boardDiv.innerHTML = '';
+            document.querySelectorAll('.country-label').forEach(e => e.remove());
+
+            for (let i = 1; i <= numPlayers; i++) {
+                players[i] = {
+                    name: document.getElementById(`p${i}-name`).value || `State ${i}`,
+                    color: document.getElementById(`p${i}-color`).value
+                };
+
+                let label = document.createElement('div');
+                label.className = 'country-label';
+                label.id = `label-p${i}`;
+                wrapper.appendChild(label);
+            }
+
+            board = [];
+            for (let y = 0; y < ROWS; y++) {
+                let row = [];
+                for (let x = 0; x < COLS; x++) {
+                    let owner = 1;
+                    if (numPlayers === 2) owner = (x < COLS / 2) ? 1 : 2; 
+                    else if (numPlayers === 3) owner = (x < COLS / 3) ? 1 : (x < (COLS / 3) * 2 ? 2 : 3);
+                    else if (numPlayers === 4) { if (y < ROWS / 2) owner = (x < COLS / 2) ? 1 : 2; else owner = (x < COLS / 2) ? 3 : 4; }
+                    else if (numPlayers === 5) {
+                        if (y < ROWS / 2) { if (x < COLS / 3) owner = 1; else if (x < (COLS / 3) * 2) owner = 2; else owner = 3; } 
+                        else { if (x < COLS / 2) owner = 4; else owner = 5; }
+                    } else if (numPlayers === 6) {
+                        if (y < ROWS / 2) { if (x < COLS / 3) owner = 1; else if (x < (COLS / 3) * 2) owner = 2; else owner = 3; } 
+                        else { if (x < COLS / 3) owner = 4; else if (x < (COLS / 3) * 2) owner = 5; else owner = 6; }
+                    }
+
+                    row.push(owner);
+                    let cell = document.createElement('div');
+                    cell.className = `cell`;
+                    cell.id = `cell-${y}-${x}`;
+                    cell.style.backgroundColor = players[owner].color;
+                    
+                    cell.addEventListener('click', () => toggleCellSelection(x, y));
+                    boardDiv.appendChild(cell);
+                }
+                board.push(row);
+            }
+            
+            updateBorders(); updateLabels(); updateUI();
+        }
+
+        function updateBorders() {
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    let cell = document.getElementById(`cell-${y}-${x}`);
+                    let owner = board[y][x];
+                    let isFrontier = false;
+
+                    if (y > 0 && board[y-1][x] !== owner) isFrontier = true;
+                    if (y < ROWS-1 && board[y+1][x] !== owner) isFrontier = true;
+                    if (x > 0 && board[y][x-1] !== owner) isFrontier = true;
+                    if (x < COLS-1 && board[y][x+1] !== owner) isFrontier = true;
+
+                    if (isFrontier) cell.classList.add('frontier');
+                    else cell.classList.remove('frontier');
+                }
+            }
+        }
+
+        function toggleCellSelection(x, y) {
+            let targetOwner = board[y][x];
+            if (targetOwner === currentPlayer) return;
+
+            const index = selectedCells.findIndex(c => c.x === x && c.y === y);
+
+            if (index > -1) { cancelSelection(); return; }
+
+            if (selectedCells.length >= 5) return; 
+            if (selectedCells.length > 0 && selectedCells[0].owner !== targetOwner) return; 
+            if (!isFriendlyBorder(x, y, currentPlayer)) return; 
+
+            if (selectedCells.length === 1) {
+                let first = selectedCells[0];
+                let isAdjacent = (Math.abs(first.x - x) === 1 && first.y === y) || (Math.abs(first.y - y) === 1 && first.x === x);
+                if (!isAdjacent) return; 
+            } else if (selectedCells.length > 1) {
+                let isHorizontal = selectedCells[0].y === selectedCells[1].y;
+                let isVertical = selectedCells[0].x === selectedCells[1].x;
+                if (isHorizontal && y !== selectedCells[0].y) return; 
+                if (isVertical && x !== selectedCells[0].x) return; 
+                let isAdj = selectedCells.some(c => (Math.abs(c.x - x) === 1 && c.y === y) || (Math.abs(c.y - y) === 1 && c.x === x));
+                if (!isAdj) return; 
+            }
+            
+            selectedCells.push({ x, y, owner: targetOwner });
+            document.getElementById(`cell-${y}-${x}`).classList.add('selected');
+
+            document.getElementById('selected-count').textContent = selectedCells.length;
+            document.getElementById('action-panel').classList.remove('hidden');
+        }
+
+        function isFriendlyBorder(x, y, ownerId) {
+            const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]]; 
+            for (let d of dirs) {
+                let nx = x + d[0]; let ny = y + d[1];
+                if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+                    if (board[ny][nx] === ownerId) return true;
+                }
+            }
+            return false;
+        }
+
+        function cancelSelection() {
+            selectedCells.forEach(c => { document.getElementById(`cell-${c.y}-${c.x}`).classList.remove('selected'); });
+            selectedCells = [];
+            document.getElementById('action-panel').classList.add('hidden');
+        }
+
+        function openAttackConfig() { 
+            let validDirs = [];
+            let isHorizontal = true, isVertical = true;
+
+            if (selectedCells.length > 1) {
+                isHorizontal = selectedCells[0].y === selectedCells[1].y;
+                isVertical = selectedCells[0].x === selectedCells[1].x;
+            }
+
+            let hasOwnLeft = selectedCells.some(c => c.x > 0 && board[c.y][c.x - 1] === currentPlayer);
+            let hasOwnRight = selectedCells.some(c => c.x < COLS - 1 && board[c.y][c.x + 1] === currentPlayer);
+            let hasOwnUp = selectedCells.some(c => c.y > 0 && board[c.y - 1][c.x] === currentPlayer);
+            let hasOwnDown = selectedCells.some(c => c.y < ROWS - 1 && board[c.y + 1][c.x] === currentPlayer);
+
+            if (isVertical) { if (hasOwnLeft) validDirs.push('right'); if (hasOwnRight) validDirs.push('left'); }
+            if (isHorizontal) { if (hasOwnUp) validDirs.push('down'); if (hasOwnDown) validDirs.push('up'); }
+
+            validDirs = [...new Set(validDirs)];
+
+            const dirSelect = document.getElementById('attack-direction');
+            dirSelect.innerHTML = '';
+            const dirNames = { up: 'North (Up) ⬆️', down: 'South (Down) ⬇️', left: 'West (Left) ⬅️', right: 'East (Right) ➡️' };
+            
+            validDirs.forEach(d => {
+                let opt = document.createElement('option');
+                opt.value = d; opt.textContent = dirNames[d];
+                dirSelect.appendChild(opt);
+            });
+
+            if (validDirs.length === 1) {
+                document.getElementById('direction-section').style.display = 'none';
+                autoSelectedDirection = validDirs[0];
+            } else {
+                document.getElementById('direction-section').style.display = 'block';
+                autoSelectedDirection = null;
+            }
+
+            document.getElementById('attack-modal').classList.remove('hidden'); 
+        }
+
+        function closeAttackConfig() { document.getElementById('attack-modal').classList.add('hidden'); }
+
+        function executeAttack(playerChoice) {
+            closeAttackConfig();
+            
+            const dirVal = autoSelectedDirection ? autoSelectedDirection : document.getElementById('attack-direction').value;
+            let dx = 0, dy = 0;
+            if (dirVal === 'up') dy = -1; if (dirVal === 'down') dy = 1;
+            if (dirVal === 'left') dx = -1; if (dirVal === 'right') dx = 1;
+
+            const modal = document.getElementById('coin-modal');
+            const modalBox = document.getElementById('coin-modal-box');
+            const coin = document.getElementById('coin');
+            const animText = document.getElementById('anim-text');
+            
+            if (modalBox) modalBox.classList.remove('shake');
+            animText.className = "";
+            
+            modal.classList.remove('hidden');
+            animText.textContent = `Choice: ${playerChoice}`;
+            
+            coin.style.transition = "none";
+            coin.style.transform = "rotateY(0deg) scale(0.5)";
+
+            let coinResult = Math.random() >= 0.5 ? 'Heads' : 'Tails';
+            let isWin = (playerChoice === coinResult);
+
+            setTimeout(() => {
+                coin.style.transition = "transform 3.5s cubic-bezier(0.2, 1.2, 0.3, 1)";
+                let finalRotation = (coinResult === 'Heads') ? 360*6 : 360*6 + 180;
+                coin.style.transform = `rotateY(${finalRotation}deg) scale(1)`;
+            }, 50);
+
+            setTimeout(() => {
+                if (modalBox) modalBox.classList.add('shake');
+                
+                if (isWin) {
+                    animText.textContent = `Result: ${coinResult}. VICTORY!`;
+                    animText.classList.add('victory-glow');
+                } else {
+                    animText.textContent = `Result: ${coinResult}. DEFEAT!`;
+                    animText.classList.add('defeat-glow');
+                }
+
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    resolveCombat(isWin, dx, dy);
+                }, 2200);
+            }, 3550); 
+        }
+
+        function resolveCombat(isWin, dx, dy) {
+            let maxDistance = 0;
+
+            if (isWin) {
+                selectedCells.forEach(cell => {
+                    let cx = cell.x; let cy = cell.y; let targetOwner = cell.owner;
+                    let distance = 0;
+                    while (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
+                        if (board[cy][cx] === targetOwner) { animateOwnershipChange(cx, cy, currentPlayer, distance); } else { break; } 
+                        cx += dx; cy += dy; distance++;
+                    }
+                    if (distance > maxDistance) maxDistance = distance;
+                });
+            } else {
+                selectedCells.forEach(cell => {
+                    let cx = cell.x - dx; let cy = cell.y - dy; let enemyOwner = cell.owner;
+                    let distance = 0;
+                    while (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
+                        if (board[cy][cx] === currentPlayer) { animateOwnershipChange(cx, cy, enemyOwner, distance); } else { break; }
+                        cx -= dx; cy -= dy; distance++;
+                    }
+                    if (distance > maxDistance) maxDistance = distance;
+                });
+            }
+
+            cancelSelection();
+            setTimeout(() => { updateBorders(); updateLabels(); nextTurn(); }, (maxDistance * 30) + 400); 
+        }
+
+        function animateOwnershipChange(x, y, newOwner, distanceDelay) {
+            board[y][x] = newOwner; 
+            let cell = document.getElementById(`cell-${y}-${x}`);
+            setTimeout(() => {
+                cell.classList.add('melting'); 
+                setTimeout(() => { cell.style.backgroundColor = players[newOwner].color; cell.classList.remove('melting'); }, 150); 
+            }, distanceDelay * 30); 
+        }
+
+        function updateLabels() {
+            let sums = {}; let counts = {}; let bounds = {};
+            
+            for (let p = 1; p <= numPlayers; p++) { sums[p] = {x:0, y:0}; counts[p] = 0; bounds[p] = { minX: COLS, maxX: 0, minY: ROWS, maxY: 0 }; }
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    let p = board[y][x]; sums[p].x += x; sums[p].y += y; counts[p]++;
+                    if (x < bounds[p].minX) bounds[p].minX = x; if (x > bounds[p].maxX) bounds[p].maxX = x;
+                    if (y < bounds[p].minY) bounds[p].minY = y; if (y > bounds[p].maxY) bounds[p].maxY = y;
+                }
+            }
+
+            for (let p = 1; p <= numPlayers; p++) {
+                let label = document.getElementById(`label-p${p}`);
+                if (counts[p] > 0) {
+                    let avgX = sums[p].x / counts[p]; let avgY = sums[p].y / counts[p];
+                    label.style.left = ((avgX / COLS) * 100) + '%'; label.style.top = ((avgY / ROWS) * 100) + '%';
+                    label.textContent = players[p].name;
+                    let territoryWidthPx = (bounds[p].maxX - bounds[p].minX + 1) * CELL_SIZE;
+                    label.style.maxWidth = (territoryWidthPx * 0.85) + 'px';
+                    
+                    let areaSize = Math.min(2.5, Math.max(0.8, Math.sqrt(counts[p]) * 0.08));
+                    label.style.fontSize = areaSize + 'rem';
+                    label.style.opacity = "1";
+                } else { label.style.opacity = "0"; }
+            }
+        }
+
+        function nextTurn() {
+            currentPlayer++; if (currentPlayer > numPlayers) currentPlayer = 1; updateUI();
+        }
+
+        function updateUI() {
+            const turnSpan = document.getElementById('current-turn');
+            turnSpan.textContent = players[currentPlayer].name; turnSpan.style.color = players[currentPlayer].color;
+        }
+
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
